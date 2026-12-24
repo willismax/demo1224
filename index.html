@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>計算機</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: #eef2f8;
+      color: #17233c;
+      font-family: system-ui, sans-serif;
+    }
+    main {
+      width: min(100%, 360px);
+      padding: 24px;
+      border-radius: 24px;
+      background: #fff;
+      box-shadow: 0 16px 48px #2438581a;
+    }
+    h1 { margin: 0 0 16px; font-size: 1.4rem; }
+    output {
+      display: block;
+      min-height: 80px;
+      margin-bottom: 16px;
+      padding: 20px 16px;
+      overflow-wrap: anywhere;
+      border-radius: 12px;
+      background: #f2f5fa;
+      text-align: right;
+      font-size: 2rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    button {
+      min-height: 58px;
+      border: 0;
+      border-radius: 12px;
+      background: #edf1f7;
+      color: inherit;
+      cursor: pointer;
+      font: inherit;
+      font-size: 1.2rem;
+    }
+    button:hover { background: #dce5f2; }
+    button:focus-visible { outline: 3px solid #315dcc; outline-offset: 2px; }
+    .operator { background: #dce7ff; color: #214cab; }
+    .equals { background: #315dcc; color: #fff; }
+    .equals:hover { background: #244ba9; }
+    .zero { grid-column: span 2; }
+    p { margin: 16px 0 0; color: #59677e; font-size: .85rem; text-align: center; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>計算機</h1>
+    <output id="display" aria-label="計算結果" aria-live="polite">0</output>
+    <div class="keys">
+      <button type="button" data-action="clear">AC</button>
+      <button type="button" data-action="sign" aria-label="切換正負">±</button>
+      <button type="button" data-action="backspace" aria-label="刪除最後一位">⌫</button>
+      <button type="button" class="operator" data-operator="/" aria-label="除以">÷</button>
+      <button type="button" data-digit="7">7</button>
+      <button type="button" data-digit="8">8</button>
+      <button type="button" data-digit="9">9</button>
+      <button type="button" class="operator" data-operator="*" aria-label="乘以">×</button>
+      <button type="button" data-digit="4">4</button>
+      <button type="button" data-digit="5">5</button>
+      <button type="button" data-digit="6">6</button>
+      <button type="button" class="operator" data-operator="-" aria-label="減">−</button>
+      <button type="button" data-digit="1">1</button>
+      <button type="button" data-digit="2">2</button>
+      <button type="button" data-digit="3">3</button>
+      <button type="button" class="operator" data-operator="+" aria-label="加">+</button>
+      <button type="button" class="zero" data-digit="0">0</button>
+      <button type="button" data-action="decimal" aria-label="小數點">.</button>
+      <button type="button" class="equals" data-action="equals" aria-label="等於">=</button>
+    </div>
+    <p>也可以使用鍵盤輸入數字與運算符號</p>
+  </main>
+  <script>
+    const display = document.getElementById('display');
+    let value = '0';
+    let stored = null;
+    let operator = null;
+    let startNew = false;
+
+    function render() {
+      display.textContent = value;
+    }
+
+    function clear() {
+      value = '0';
+      stored = null;
+      operator = null;
+      startNew = false;
+    }
+
+    function digit(number) {
+      if (value === '錯誤') clear();
+      if (startNew) {
+        value = number;
+        startNew = false;
+      } else {
+        value = value === '0' ? number : value + number;
+      }
+    }
+
+    function calculate() {
+      if (operator === null || startNew) return;
+      const current = Number(value);
+      let result;
+      if (operator === '+') result = stored + current;
+      if (operator === '-') result = stored - current;
+      if (operator === '*') result = stored * current;
+      if (operator === '/') result = current === 0 ? NaN : stored / current;
+      value = Number.isFinite(result) ? String(Number(result.toPrecision(12))) : '錯誤';
+      stored = null;
+      operator = null;
+      startNew = true;
+    }
+
+    function chooseOperator(next) {
+      if (value === '錯誤') return;
+      if (operator !== null && !startNew) calculate();
+      if (value === '錯誤') return;
+      stored = Number(value);
+      operator = next;
+      startNew = true;
+    }
+
+    function act(action) {
+      if (action === 'clear') clear();
+      else if (value === '錯誤') return;
+      else if (action === 'equals') calculate();
+      else if (action === 'decimal') {
+        if (startNew) {
+          value = '0';
+          startNew = false;
+        }
+        if (!value.includes('.') && !value.includes('e')) value += '.';
+      } else if (action === 'sign') {
+        if (startNew && operator !== null) {
+          value = '0';
+          startNew = false;
+        }
+        if (value !== '0') value = value.startsWith('-') ? value.slice(1) : '-' + value;
+      } else if (action === 'backspace' && !startNew) {
+        value = value.slice(0, -1);
+        if (!value || value === '-') value = '0';
+      }
+    }
+
+    document.querySelector('.keys').addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      if (button.dataset.digit !== undefined) digit(button.dataset.digit);
+      else if (button.dataset.operator) chooseOperator(button.dataset.operator);
+      else act(button.dataset.action);
+      render();
+    });
+
+    document.addEventListener('keydown', event => {
+      if (/^[0-9]$/.test(event.key)) digit(event.key);
+      else if (['+', '-', '*', '/'].includes(event.key)) chooseOperator(event.key);
+      else if (event.key === '.') act('decimal');
+      else if (event.key === 'Enter' || event.key === '=') act('equals');
+      else if (event.key === 'Backspace') act('backspace');
+      else if (event.key === 'Escape') act('clear');
+      else return;
+      event.preventDefault();
+      render();
+    });
+  </script>
+</body>
+</html>
